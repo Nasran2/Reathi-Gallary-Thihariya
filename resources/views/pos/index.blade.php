@@ -335,41 +335,53 @@ else{$catalog=$items->map(fn($r)=>['key'=>'r'.$r->id,'product_id'=>$r->product_i
             </div>
             <div class="text-left mb-4">
                 <label class="block text-sm font-semibold text-slate-700 mb-1.5">Select Existing Customer</label>
-                <select class="w-full rounded-xl border-slate-200 py-2.5 px-3 bg-slate-50" x-model="selectedCustomer">
+                <select class="w-full rounded-xl border-slate-200 py-2.5 px-3 bg-slate-50" x-model="selectedCustomer" @change="onSelectExistingCustomer($event)">
                     <option value="">-- Choose Customer --</option>
-                    @foreach(\App\Models\Customer::whereNotNull('mobile')->orderBy('name')->get() as $c)
-                        <option value="{{ $c->id }}" data-phone="{{ $c->mobile }}">{{ $c->name }} ({{ $c->mobile }})</option>
+                    @foreach(\App\Models\Customer::orderBy('name')->get() as $c)
+                        <option value="{{ $c->id }}" data-name="{{ $c->name }}" data-phone="{{ $c->mobile ?? '' }}">{{ $c->name }} {{ $c->mobile ? '('.$c->mobile.')' : '(No phone)' }}</option>
                     @endforeach
                 </select>
             </div>
-            <div class="relative flex items-center py-2 mb-4">
-                <div class="flex-grow border-t border-slate-200"></div>
-                <span class="flex-shrink-0 mx-4 text-slate-400 text-xs font-semibold uppercase">OR QUICK ADD</span>
-                <div class="flex-grow border-t border-slate-200"></div>
-            </div>
-            <div class="text-left space-y-3">
+            <div x-show="selectedCustomer" class="text-left space-y-3 mb-4 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
                 <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">New Customer Name</label>
-                    <input type="text" x-model="newCustomerName" class="w-full rounded-xl border-slate-200 py-2 px-3" placeholder="John Doe">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Customer Name (Editable)</label>
+                    <input type="text" x-model="selectedCustomerName" class="w-full rounded-lg border-slate-200 py-2 px-3 bg-white" placeholder="Customer Name">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile Number</label>
-                    <input type="text" x-model="newCustomerPhone" class="w-full rounded-xl border-slate-200 py-2 px-3" placeholder="07XXXXXXXX">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Mobile Number (Editable)</label>
+                    <input type="text" x-model="selectedCustomerPhone" class="w-full rounded-lg border-slate-200 py-2 px-3 bg-white font-mono" placeholder="07XXXXXXXX">
+                </div>
+            </div>
+            <div x-show="!selectedCustomer">
+                <div class="relative flex items-center py-2 mb-4">
+                    <div class="flex-grow border-t border-slate-200"></div>
+                    <span class="flex-shrink-0 mx-4 text-slate-400 text-xs font-semibold uppercase">OR QUICK ADD</span>
+                    <div class="flex-grow border-t border-slate-200"></div>
+                </div>
+                <div class="text-left space-y-3">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">New Customer Name</label>
+                        <input type="text" x-model="newCustomerName" class="w-full rounded-xl border-slate-200 py-2 px-3" placeholder="John Doe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Mobile Number</label>
+                        <input type="text" x-model="newCustomerPhone" class="w-full rounded-xl border-slate-200 py-2 px-3" placeholder="07XXXXXXXX">
+                    </div>
                 </div>
             </div>
         </div>
         
         <div x-show="customerId" class="mb-6">
             <p class="text-slate-600 mb-2">Send receipt via SMS to:</p>
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                <div class="font-bold text-slate-800 mb-3 flex items-center gap-2">
-                    <div class="h-8 w-8 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold">
-                        <i class="ti ti-user"></i>
-                    </div>
-                    {{ $saleSuccess->customer?->name }}
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Customer Name</label>
+                    <input type="text" x-model="customerName" class="w-full rounded-lg border-slate-200 py-2 px-3 bg-white font-bold text-slate-800" placeholder="Customer Name">
                 </div>
-                <label class="block text-xs font-semibold text-slate-500 mb-1">Mobile Number</label>
-                <input type="text" x-model="customerPhone" class="w-full rounded-lg border-slate-200 py-2.5 px-3 font-mono text-lg font-bold" placeholder="07XXXXXXXX">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Mobile Number</label>
+                    <input type="text" x-model="customerPhone" class="w-full rounded-lg border-slate-200 py-2.5 px-3 bg-white font-mono text-lg font-bold" placeholder="07XXXXXXXX">
+                </div>
             </div>
         </div>
         
@@ -386,12 +398,17 @@ function saleSuccessModal() {
     return {
         saleId: {{ $saleSuccess->id }},
         customerId: {{ $saleSuccess->customer_id ?? 'null' }},
-        customerPhone: '{{ $saleSuccess->customer?->mobile ?? '' }}',
+        customerName: @json($saleSuccess->customer?->name ?? ''),
+        customerPhone: @json($saleSuccess->customer?->mobile ?? ''),
+        originalCustomerName: @json($saleSuccess->customer?->name ?? ''),
+        originalCustomerPhone: @json($saleSuccess->customer?->mobile ?? ''),
         smsModal: false,
         smsSending: false,
         smsSuccess: false,
         
         selectedCustomer: '',
+        selectedCustomerName: '',
+        selectedCustomerPhone: '',
         newCustomerName: '',
         newCustomerPhone: '',
         
@@ -400,46 +417,84 @@ function saleSuccessModal() {
             this.smsSuccess = false;
         },
         
+        onSelectExistingCustomer(e) {
+            const opt = e.target.selectedOptions[0];
+            if (this.selectedCustomer && opt) {
+                this.selectedCustomerName = opt.dataset.name || '';
+                this.selectedCustomerPhone = opt.dataset.phone || '';
+            } else {
+                this.selectedCustomerName = '';
+                this.selectedCustomerPhone = '';
+            }
+        },
+        
         closeAll() {
             window.location.href = "{{ route('pos.' . $type) }}";
         },
         
         canSendSms() {
-            if (this.customerId && this.customerPhone) return true;
-            if (!this.customerId) {
-                if (this.selectedCustomer) return true;
-                if (this.newCustomerName.trim() && this.newCustomerPhone.trim()) return true;
+            if (this.customerId) {
+                return this.customerName.trim().length > 0 && this.customerPhone.trim().length > 0;
             }
-            if (this.customerId && !this.customerPhone) {
-                if (this.customerPhone.trim()) return true;
+            if (this.selectedCustomer) {
+                return this.selectedCustomerName.trim().length > 0 && this.selectedCustomerPhone.trim().length > 0;
             }
-            return false;
+            return this.newCustomerName.trim().length > 0 && this.newCustomerPhone.trim().length > 0;
         },
         
         async processSms() {
             if (!this.canSendSms()) return;
             this.smsSending = true;
             try {
-                if (!this.customerId || (this.customerId && !this.customerPhone)) {
-                    let payload = {};
-                    if (!this.customerId && this.selectedCustomer) {
-                        payload = { attach_customer_id: this.selectedCustomer };
-                    } else if (!this.customerId && this.newCustomerName) {
-                        payload = { new_customer_name: this.newCustomerName, new_customer_phone: this.newCustomerPhone };
-                    } else if (this.customerId && this.customerPhone) {
-                        payload = { update_phone: this.customerPhone };
+                let payload = null;
+                if (!this.customerId) {
+                    if (this.selectedCustomer) {
+                        payload = {
+                            attach_customer_id: this.selectedCustomer,
+                            update_name: this.selectedCustomerName.trim(),
+                            update_phone: this.selectedCustomerPhone.trim()
+                        };
+                    } else {
+                        payload = {
+                            new_customer_name: this.newCustomerName.trim(),
+                            new_customer_phone: this.newCustomerPhone.trim()
+                        };
                     }
+                } else if (this.customerName.trim() !== this.originalCustomerName.trim() || this.customerPhone.trim() !== this.originalCustomerPhone.trim()) {
+                    payload = {
+                        update_name: this.customerName.trim(),
+                        update_phone: this.customerPhone.trim()
+                    };
+                }
+
+                if (payload) {
                     let updateRes = await fetch(`/sales/${this.saleId}/update-customer`, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        },
                         body: JSON.stringify(payload)
                     });
                     if (!updateRes.ok) throw new Error('Failed to update customer');
+                    let updateData = await updateRes.json();
+                    if (updateData.customer) {
+                        this.customerId = updateData.customer.id;
+                        this.customerName = updateData.customer.name || '';
+                        this.customerPhone = updateData.customer.mobile || '';
+                        this.originalCustomerName = this.customerName;
+                        this.originalCustomerPhone = this.customerPhone;
+                    }
                 }
                 
                 let smsRes = await fetch(`/sales/${this.saleId}/sms`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') }
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    }
                 });
                 if (!smsRes.ok) throw new Error('Failed to send SMS');
                 

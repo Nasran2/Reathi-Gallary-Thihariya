@@ -34,20 +34,52 @@ class SaleController extends Controller
     
     public function updateCustomer(\Illuminate\Http\Request $request, Sale $sale)
     {
-        if ($request->has('attach_customer_id')) {
-            $sale->update(['customer_id' => $request->attach_customer_id]);
-        } elseif ($request->has('new_customer_name')) {
+        $validated = $request->validate([
+            'attach_customer_id' => 'nullable|exists:customers,id',
+            'new_customer_name' => 'nullable|string|max:255',
+            'new_customer_phone' => 'nullable|string|max:50',
+            'update_name' => 'nullable|string|max:255',
+            'update_phone' => 'nullable|string|max:50',
+        ]);
+
+        if (!empty($validated['attach_customer_id'])) {
+            $customer = \App\Models\Customer::findOrFail($validated['attach_customer_id']);
+            $updates = [];
+            if (!empty(trim($validated['update_name'] ?? ''))) {
+                $updates['name'] = trim($validated['update_name']);
+            }
+            if (!empty(trim($validated['update_phone'] ?? ''))) {
+                $updates['mobile'] = trim($validated['update_phone']);
+            }
+            if (!empty($updates)) {
+                $customer->update($updates);
+            }
+            $sale->update(['customer_id' => $customer->id]);
+        } elseif (!empty(trim($validated['new_customer_name'] ?? ''))) {
             $customer = \App\Models\Customer::create([
-                'name' => $request->new_customer_name,
-                'mobile' => $request->new_customer_phone,
+                'name' => trim($validated['new_customer_name']),
+                'mobile' => trim($validated['new_customer_phone'] ?? ''),
                 'active' => 1,
-                'is_walk_in' => 0
+                'is_walk_in' => 0,
             ]);
             $sale->update(['customer_id' => $customer->id]);
-        } elseif ($request->has('update_phone') && $sale->customer_id) {
-            $sale->customer->update(['mobile' => $request->update_phone]);
+        } elseif ($sale->customer_id) {
+            $updates = [];
+            if (!empty(trim($validated['update_name'] ?? ''))) {
+                $updates['name'] = trim($validated['update_name']);
+            }
+            if (!empty(trim($validated['update_phone'] ?? ''))) {
+                $updates['mobile'] = trim($validated['update_phone']);
+            }
+            if (!empty($updates)) {
+                $sale->customer->update($updates);
+            }
         }
-        return response()->json(['success' => true]);
+
+        return response()->json([
+            'success' => true,
+            'customer' => $sale->fresh('customer')->customer,
+        ]);
     }
     
     public function sms(Sale $sale, \App\Services\SmsService $sms)
